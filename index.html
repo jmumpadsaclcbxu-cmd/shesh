@@ -1976,9 +1976,9 @@
                     <div class="portrait-column">
                         <div class="portrait-frame image-reveal">
                             <img
-                                src="./aboutme.png"
+                                src="aboutme.png"
                                 alt="Portrait of John Michael Esguerra Umpad"
-                                loading="lazy"
+                                loading="eager"
                                 decoding="async"
                             >
                         </div>
@@ -3138,37 +3138,6 @@
                 } catch {
                     contactNote.textContent =
                         `Email: ${CONFIG.email} — Select and copy manually.`;
-                }
-            });
-
-            /* Image fallback */
-
-            $$("img").forEach(img => {
-                const handleImageError = () => {
-                    img.style.display = "none";
-
-                    const frame = img.closest(".portrait-frame");
-
-                    if (frame) {
-                        frame.style.minHeight = "350px";
-                        frame.style.display = "grid";
-                        frame.style.placeItems = "center";
-
-                        const message = document.createElement("span");
-
-                        message.textContent = "Portrait image";
-                        message.className = "eyebrow muted";
-
-                        frame.appendChild(message);
-                    }
-                };
-
-                img.addEventListener("error", handleImageError, {
-                    once: true
-                });
-
-                if (img.complete && img.naturalWidth === 0) {
-                    handleImageError();
                 }
             });
 
