@@ -140,7 +140,7 @@ p{color:var(--muted)}
 .stat+.stat{border-left:1px solid var(--border);padding-left:25px}
 .stat-value{display:block;font-size:clamp(54px,6vw,88px);line-height:1.2;letter-spacing:-.08em;font-weight:700}
 .stat-label{font:400 11px/1.7 var(--mono);text-transform:uppercase;color:var(--muted)}
-.expertise{background:var(--surface);border-block:1px solid var(--border)}
+.expertise{position:relative;isolation:isolate;background:var(--surface);border-block:1px solid var(--border)}
 .expertise-top{display:flex;align-items:end;justify-content:space-between;gap:50px;margin-bottom:75px}
 .expertise-top .section-description{max-width:330px;margin-bottom:5px}
 .service{border-top:1px solid #333}
@@ -162,14 +162,20 @@ p{color:var(--muted)}
 .capability-list{list-style:none}
 .capability-list li{padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;display:flex;align-items:center;gap:12px}
 .capability-list li::before{content:"↗";color:var(--accent)}
-.work{padding-bottom:0;background:var(--white);color:var(--dark)}
+.work{position:relative;isolation:isolate;padding-bottom:0;background:var(--white);color:var(--dark)}
 .work p,.work .muted,.work .section-number{color:#63635f}
 .work .section-label::before{background:var(--dark)}
 .work-heading-row{display:flex;justify-content:space-between;align-items:end;gap:50px;margin-bottom:65px}
 .work-heading-row .section-description{max-width:325px}
-.project-viewport{overflow:hidden;width:100%}
+.project-viewport{position:relative;overflow:hidden;width:100%}
+.service:not([open]) .service-content{display:none}
+@media (min-width:851px){
+  .project-viewport{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#888 var(--white);overscroll-behavior-x:contain}
+  .project-card{scroll-snap-align:start;scroll-margin-inline:var(--gutter)}
+  .project-track{width:max-content;min-width:100%}
+}
 .project-track{display:flex;gap:28px;padding:0 var(--gutter) 70px}
-.project-card{flex:0 0 min(71vw,1000px);min-width:0}
+.project-card{flex:0 0 min(71vw,1000px);min-width:0;width:min(71vw,1000px)}
 .project-visual{min-height:360px;aspect-ratio:1.75;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;isolation:isolate;padding:45px}
 .visual-one{background:#222b27;color:#ebf1dd}
 .visual-two{background:#ddd8cc;color:#242822}
@@ -245,7 +251,7 @@ p{color:var(--muted)}
 .back-top span{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--border);transition:background .3s,color .3s}
 .back-top:hover span{background:var(--accent);color:var(--dark)}
 @media (min-width:1600px){.hero-title{font-size:180px}}
-@media (max-width:1100px){.brand-name{display:none}.hero-title{font-size:clamp(70px,12vw,135px)}.hero-bottom{grid-template-columns:.85fr 1.15fr}.project-card{flex-basis:80vw}}
+@media (max-width:1100px){.brand-name{display:none}.hero-title{font-size:clamp(70px,12vw,135px)}.hero-bottom{grid-template-columns:.85fr 1.15fr}.project-card{flex-basis:80vw;width:80vw}}
 @media (max-width:850px){
 .nav-links,.nav-contact{display:none}
 .brand-name{display:block}
@@ -269,7 +275,7 @@ p{color:var(--muted)}
 .service-content{grid-template-columns:1fr;padding-left:49px;padding-right:0;gap:25px}
 .project-track{flex-direction:column;gap:55px}
 .project-card{flex:auto;width:100%}
-.project-progress{display:none}
+.project-progress,.project-scroll-hint{display:none}
 .project-visual{min-height:300px}
 .skills-header{gap:10px}
 .contact-actions{justify-self:start}
@@ -480,7 +486,7 @@ html{scroll-behavior:auto}
     <p class="section-description reveal">Different challenges. One consistent approach: thoughtful design, technical precision, and purposeful execution.</p>
   </div>
 </div>
-<div class="project-viewport" id="projectViewport">
+<div class="project-viewport" id="projectViewport" tabindex="0" role="region" aria-label="Selected work — scroll horizontally on desktop">
 <div class="project-track" id="projectTrack">
 
   <article class="project-card">
@@ -538,7 +544,7 @@ html{scroll-behavior:auto}
 </div>
 </div>
 <div class="project-footer">
-  <span class="eyebrow">Design × Technology × Strategy</span>
+  <span class="eyebrow">Design × Technology × Strategy <span class="project-scroll-hint"> / Scroll to explore ↔</span></span>
   <div class="project-progress" aria-hidden="true"><span id="projectProgress"></span></div>
   <a href="https://jm.kodehub.space/" class="text-link" target="_blank" rel="noopener noreferrer">Explore my portfolio <span aria-hidden="true">↗</span></a>
 </div>
@@ -738,18 +744,43 @@ if ("IntersectionObserver" in window) {
   navSections.forEach(s => obs.observe(s));
 }
 
+/* Keep accordion changes in normal document flow and refresh scroll measurements. */
 const services = $$(".service");
+let refreshFrame = 0;
+function refreshAfterLayout() {
+  cancelAnimationFrame(refreshFrame);
+  refreshFrame = requestAnimationFrame(() => {
+    refreshFrame = requestAnimationFrame(() => {
+      if (window.ScrollTrigger && window.gsap) ScrollTrigger.refresh();
+      requestScrollUpdate();
+    });
+  });
+}
 services.forEach(service => {
   service.addEventListener("toggle", () => {
-    if (!service.open) return;
-    services.forEach(o => { if (o !== service) o.open = false; });
-    if (window.gsap && !reducedMotion.matches) {
-      const c = $(".service-content", service);
-      if (c) gsap.fromTo(c, { opacity: 0, y: -8 }, { opacity: 1, y: 0, duration: .45, ease: "power2.out", overwrite: true });
+    if (service.open) {
+      services.forEach(other => { if (other !== service && other.open) other.open = false; });
+      if (window.gsap && !reducedMotion.matches) {
+        const content = $(".service-content", service);
+        if (content) gsap.fromTo(content, { opacity: 0 }, { opacity: 1, duration: .3, overwrite: true, clearProps: "opacity" });
+      }
     }
-    requestAnimationFrame(() => { if (window.ScrollTrigger) ScrollTrigger.refresh(); });
+    refreshAfterLayout();
   });
 });
+
+/* Native horizontal scrolling avoids fixed/pinned project overlays. */
+const projectViewport = $("#projectViewport");
+const projectProgress = $("#projectProgress");
+function updateProjectProgress() {
+  const distance = projectViewport.scrollWidth - projectViewport.clientWidth;
+  const progress = distance > 0 ? Math.min(1, Math.max(0, projectViewport.scrollLeft / distance)) : 1;
+  projectProgress.style.transform = `scaleX(${.25 + progress * .75})`;
+}
+projectViewport.addEventListener("scroll", updateProjectProgress, { passive: true });
+window.addEventListener("resize", updateProjectProgress);
+window.addEventListener("load", updateProjectProgress);
+updateProjectProgress();
 
 function updateProcess() {
   if (!processSteps.length) return;
@@ -840,27 +871,10 @@ mm.add({ desktop: "(min-width: 851px)", mobile: "(max-width: 850px)", motion: "(
     gsap.from(s, { opacity: 0, y: 24, duration: .7, ease: "power3.out", scrollTrigger: { trigger: s, start: "top 90%", once: true } });
   });
 
-  const viewport = $("#projectViewport");
-  const track = $("#projectTrack");
-  const projectProgress = $("#projectProgress");
-
-  if (desktop) {
-    const getDistance = () => Math.max(0, track.scrollWidth - viewport.clientWidth);
-    const anim = gsap.to(track, {
-      x: () => -getDistance(), ease: "none",
-      scrollTrigger: {
-        trigger: viewport, start: "top 110px", end: () => `+=${getDistance()}`,
-        pin: true, scrub: .7, anticipatePin: 1, invalidateOnRefresh: true,
-        onUpdate: self => { projectProgress.style.transform = `scaleX(${.25 + self.progress * .75})`; }
-      }
-    });
-    $$(".project-art").forEach(art => {
-      gsap.fromTo(art, { opacity: .75 }, { opacity: 1, ease: "none",
-        scrollTrigger: { trigger: art, containerAnimation: anim, start: "left 95%", end: "left 50%", scrub: true } });
-    });
-  } else {
+  /* Projects remain in normal flow; desktop uses native horizontal scrolling. */
+  if (!desktop) {
     $$(".project-visual").forEach(v => {
-      gsap.from(v, { clipPath: "inset(8% 0 8% 0)", opacity: .7, duration: .9, ease: "power3.out", clearProps: "clipPath",
+      gsap.from(v, { clipPath: "inset(8% 0 8% 0)", opacity: .7, duration: .9, ease: "power3.out", clearProps: "clipPath,opacity",
         scrollTrigger: { trigger: v, start: "top 85%", once: true } });
     });
   }
